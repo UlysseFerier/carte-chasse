@@ -2936,7 +2936,7 @@ window.addEventListener('keyup',e=>{if(e.code==='Space')spaceDown=false;if(e.key
    durable et retrouve seul son rôle ; battement de cœur (connexion muette = coupée) ; reconnexion automatique sans limite ;
    chaque envoi d'un invité est numéroté et renvoyé tant que le MJ ne l'a pas accusé (aucune action perdue pendant une coupure) ;
    l'écran reste allumé pendant une partie en réseau. ?dev=NOM dans l'adresse = un « appareil » distinct par onglet (essais). */
-const APPV='V46';
+const APPV='V47';
 const NETQ=new URLSearchParams(location.search),NETDEV=NETQ.get('dev')||'',NK=k=>'carteHexChasse.net.'+k+(NETDEV?'.'+NETDEV:'');
 const HB=NETQ.get('hb')==='fast'?{ping:600,dead:2600}:{ping:2500,dead:9000};
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(NK(k)));}catch(e){return null;}},lsSet=(k,v)=>{try{if(v==null)localStorage.removeItem(NK(k));else localStorage.setItem(NK(k),JSON.stringify(v));}catch(e){}};
@@ -2990,12 +2990,12 @@ function diffState(a,b){const p={};let any=false;const J=JSON.stringify;
   return any?p:null;}
 /* qui peut bouger / modifier quoi */
 const netMJ=()=>!NET.on||NET.role==='mj';
-function netCanMove(t){if(!NET.on||NET.role==='mj')return true;if(NET.role==='crea')return t.kind==='monster';return t.id===NET.role;}
+function netCanMove(t){if(!NET.on||NET.role==='mj')return true;if(NET.role==='crea')return t.kind==='monster';if(NET.role==='team')return t.kind==='hunter';return t.id===NET.role;}   // team : tablette commune, tous les chasseurs
 function refreshAll(){VIS=null;needPV=true;MCkey='';HUNT().forEach(hState);if(mode==='explore'){refreshVis();updateClock();}renderTeam();renderCreaPanel();status();req();}
 /* fusion d'un envoi dans la carte, selon les droits du rôle (chez le MJ, et chez l'invité pour rejouer ses envois non encore accusés) */
 function netMerge(p,role){if(!p)return;const mj=role==='mj',crea=role==='crea',n=M.ter.length,ok=i=>{i=+i;return Number.isInteger(i)&&i>=0&&i<n;};
   if(mj&&Array.isArray(p.tokList)){M.tokens=dcopy(p.tokList);HUNT().forEach(hState);}
-  if(p.tok)for(const id in p.tok){const t=M.tokens.find(x=>x.id===id);if(!t||!(mj||(crea?t.kind==='monster':t.id===role)))continue;Object.assign(t,p.tok[id]);}
+  if(p.tok)for(const id in p.tok){const t=M.tokens.find(x=>x.id===id);if(!t||!(mj||(crea?t.kind==='monster':role==='team'?t.kind==='hunter':t.id===role)))continue;Object.assign(t,p.tok[id]);}
   if(p.seen)for(const i in p.seen)if(ok(i))M.seen[i]=Math.max(M.seen[i]|0,p.seen[i]|0);
   if((mj||crea)&&p.mk)for(const i in p.mk)if(ok(i))M.mk[i]=p.mk[i]|0;
   if((mj||crea)&&p.mkDir)for(const i in p.mkDir)if(ok(i))M.mkDir[i]=p.mkDir[i];
@@ -3026,7 +3026,7 @@ function netHost(code,resume){if(NET.on&&NET.host)return;code=code||genCode();NE
       NET.state='off';lsSet('host',null);netErr(e);});
   tryOpen();}
 const roleHolder=r=>[...NET.conns.values()].find(i=>i.role===r);
-function roleList(){return [{id:'mj',label:'MJ (tout)',color:'#e8c860',taken:false},{id:'crea',label:'Créature',color:'#d9534f',taken:!!roleHolder('crea')},
+function roleList(){return [{id:'mj',label:'MJ (tout)',color:'#e8c860',taken:false},{id:'team',label:'Tous les chasseurs (tablette commune)',color:'#7fd4ff',taken:false},{id:'crea',label:'Créature',color:'#d9534f',taken:!!roleHolder('crea')},
     ...HUNT().map(t=>({id:t.id,label:t.name,color:t.color,taken:!!roleHolder(t.id)}))];}
 function netOnClient(c){const info={c,role:null,cid:null,key:null,lastRx:Date.now(),ping:0,since:Date.now()};NET.conns.set(c,info);
   c.on('open',()=>{info.lastRx=Date.now();try{c.send({t:'hello',appv:APPV,sid:NET.sid,roles:roleList(),v:NET.v,s:snapState()});}catch(e){}});
@@ -3034,11 +3034,11 @@ function netOnClient(c){const info={c,role:null,cid:null,key:null,lastRx:Date.no
   c.on('close',()=>dropConn(info,''));c.on('error',()=>dropConn(info,'erreur'));}
 function dropConn(info,why){if(!NET.conns.has(info.c))return;NET.conns.delete(info.c);try{info.c.close();}catch(e){}renderNet();netRolesOut();
   if(info.role&&why!=='remplacée')toast(roleName(info.role)+' s\'est déconnecté'+(why?' ('+why+')':'')+' : son rôle l\'attend, il se reconnectera seul.');}
-function roleName(r){if(r==='mj')return 'Un MJ';if(r==='crea')return 'La créature';const t=M.tokens.find(x=>x.id===r);return t?t.name:'Un appareil';}
+function roleName(r){if(r==='mj')return 'Un MJ';if(r==='team')return 'La tablette des joueurs';if(r==='crea')return 'La créature';const t=M.tokens.find(x=>x.id===r);return t?t.name:'Un appareil';}
 function netRolesOut(){const R=roleList();for(const i of NET.conns.values())if(!i.role)try{i.c.send({t:'roles',roles:R});}catch(e){}}
 function grant(info,role){const was=info.role;info.role=role;try{info.c.send({t:'ok',role,sid:NET.sid,v:NET.v,ack:NET.acks.get(info.key)||0,s:snapState()});}catch(e){}renderNet();netRolesOut();
   if(was!==role)toast(roleName(role)+' a rejoint la partie.');}
-function canTake(info,role){const R=roleList(),r=R.find(x=>x.id===role);if(!r)return false;const h=roleHolder(role);return role==='mj'||!h||h===info;}
+function canTake(info,role){const R=roleList(),r=R.find(x=>x.id===role);if(!r)return false;const h=roleHolder(role);return role==='mj'||role==='team'||!h||h===info;}
 function netHostMsg(info,m){if(!m||typeof m!=='object')return;
   if(m.t==='ping'){try{info.c.send({t:'pong',ts:m.ts});}catch(e){}return;}
   if(m.t==='pong'){info.ping=Date.now()-m.ts;return;}
@@ -3098,10 +3098,10 @@ function setRole(r){NET.role=r;NET.want=r;NET.tries=0;closeNet();
   NET.applying=true;
   try{if(mode!=='explore'){mode='explore';document.body.classList.add('explore');document.querySelectorAll('#modeSeg .btn').forEach(b=>b.classList.toggle('on',b.dataset.m==='explore'));
       HUNT().forEach(hState);buildRules();updateClock();}
-    setView(r==='mj'?'mj':r==='crea'?'creature':'joueur');if(r!=='mj'&&r!=='crea'){select(r);centerHunters();}refreshAll();}
+    setView(r==='mj'?'mj':r==='crea'?'creature':'joueur');if(r!=='mj'&&r!=='crea'){if(r!=='team')select(r);centerHunters();}refreshAll();}
   finally{NET.applying=false;}
   NET.base=dcopy(snapState());lsSet('join',{code:NET.code,role:r,ts:Date.now()});renderNet();showLost();
-  toast(r==='mj'?'Connecté comme MJ.':r==='crea'?'Connecté comme créature.':'Connecté : tu joues '+roleName(r)+'.');}
+  toast(r==='mj'?'Connecté comme MJ.':r==='crea'?'Connecté comme créature.':r==='team'?'Connecté : cette tablette déplace tous les chasseurs.':'Connecté : tu joues '+roleName(r)+'.');}
 /* connexion perdue : reconnexion automatique, sans limite, tant que l'appareil n'a pas quitté la partie */
 function netLost(why){if(NET.host||!NET.auto)return;if(NET.conn){const c=NET.conn;NET.conn=null;try{c.close();}catch(e){}}
   NET.state='lost';NET.lastWhy=why||'';renderNet();showLost();clearTimeout(NET.retryT);
@@ -3128,7 +3128,7 @@ function renderNet(){const b=$('#netBtn');b.classList.toggle('on',NET.state==='o
     <div class="row"><button class="btn" data-n="close">Fermer cette fenêtre</button><button class="btn" data-n="leave">Arrêter la partie en réseau</button></div><div class="note">Version ${APPV}</div>`;}
   else if(NET.state==='on'&&(netPage==='roles'||NET.role==='solo')&&NET.roles){h=`<h3>Partie ${NET.code} : qui es-tu ?</h3><div class="roles">${NET.roles.map(r=>`<button class="btn" data-role="${r.id}"${r.taken?' disabled':''}><i style="background:${r.color}"></i>${esc(r.label)}${r.taken?' (pris)':''}</button>`).join('')}</div>
     <div class="row"><button class="btn" data-n="leave">Quitter la partie</button></div>`;}
-  else if(NET.state==='on'&&!NET.host){h=`<h3>Partie ${NET.code}</h3><div class="note">Tu es connecté comme <b>${NET.role==='mj'?'MJ':esc(roleName(NET.role))}</b>. Tout ce que tu fais est envoyé au MJ, qui le renvoie à tous.</div>
+  else if(NET.state==='on'&&!NET.host){h=`<h3>Partie ${NET.code}</h3><div class="note">Tu es connecté comme <b>${NET.role==='mj'?'MJ':NET.role==='team'?'tablette des joueurs (tous les chasseurs)':esc(roleName(NET.role))}</b>. Tout ce que tu fais est envoyé au MJ, qui le renvoie à tous.</div>
     <div class="note">Liaison : ${NET.ping?NET.ping+' ms':'…'}${NET.unack.length?' · '+NET.unack.length+' envoi(s) en attente d\'accusé':''} · version ${APPV}</div>
     <div class="row"><button class="btn" data-n="roles">Changer de rôle</button><button class="btn" data-n="leave">Quitter la partie</button></div><div class="row"><button class="btn" data-n="close">Fermer</button></div>`;}
   else if(NET.state==='wait'||NET.state==='lost'){h=`<h3>${NET.state==='lost'?'Reconnexion…':'Connexion…'}</h3><div class="note">${NET.host?'Ouverture de la partie '+NET.code+' (si cette page vient d\'être rechargée, le serveur peut mettre jusqu\'à une minute à libérer le code)':'Recherche de la partie '+NET.code}…</div><div class="row"><button class="btn" data-n="cancel">Annuler</button></div>`;}
