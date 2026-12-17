@@ -307,6 +307,31 @@ body.role-crea #modeSeg,body.role-crea #viewSeg,body.role-crea #btnHour,body.rol
 .rc .hc-acts .ta{height:46px;padding:0;display:flex;align-items:center;justify-content:center}
 .rc .hc-acts .ta canvas{width:28px;height:28px;image-rendering:pixelated}
 .rc .hc-mj{margin-top:6px}
+
+/* ===== mode combat ===== */
+.cbt-open{width:100%;margin-bottom:8px;font-size:15px;padding:9px;border-color:#a3402a;background:#3a1d18}
+#combat{position:fixed;inset:0;z-index:40;background:var(--bg);display:none;flex-direction:column;padding:12px 16px 16px;gap:12px}
+#combat.on{display:flex}
+#combat .cb-head{display:flex;align-items:center;gap:12px;font-size:20px}#combat .cb-sp{flex:1}
+#combat .cb-head .note{font-size:13px}
+#combat .cb-pick{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#combat .cb-chip{font-size:16px;padding:9px 16px;color:var(--hc);white-space:nowrap}#combat .cb-chip.on{background:#3a1d18;border-color:var(--hc)}
+#combat .cb-end{font-size:16px;padding:9px 16px;border-color:#a3402a;background:#3a1d18}
+#combat .cb-grid{flex:1;min-height:0;display:grid;gap:14px;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:repeat(var(--rows),minmax(0,1fr))}
+#combat .cb-card{container-type:size;min-height:0;background:#16181f;border:3px solid var(--line);padding:3.5cqmin;display:flex;flex-direction:column;gap:3cqh;overflow:hidden}
+#combat .cb-card.ko{border-color:#d9534f}
+#combat .cb-top{flex:0 0 34%;min-height:0;display:flex;align-items:center;gap:4cqw}
+#combat .cb-ring{height:100%;width:auto;aspect-ratio:1;image-rendering:pixelated;flex:none}
+#combat .cb-id{flex:1;min-width:0}
+#combat .cb-name{font-size:clamp(14px,6cqmin,44px);font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#combat .cb-v b{font-size:clamp(30px,19cqmin,150px);line-height:1}#combat .cb-v small{font-size:clamp(12px,5cqmin,40px);color:var(--mute);margin-left:.3em}
+#combat .cb-pm{flex:1 1 0;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:3cqw}
+#combat .cb-b{height:100%;font-size:clamp(26px,13cqmin,120px);font-weight:bold;padding:0}
+#combat .cb-b.minus{border-color:#a3402a;background:#3a1d18}#combat .cb-b.plus{border-color:#3f7a3a;background:#1c2e1b}
+#combat .cb-q{flex:0 0 13%;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:3cqw}
+#combat .cb-q .btn{height:100%;font-size:clamp(12px,4.2cqmin,34px);padding:0 2px}#combat .cb-q .btn:disabled{opacity:.35;cursor:default}
+#combat .cb-st{margin-top:1cqh;color:#ff8a80;font-size:clamp(11px,3.2cqmin,24px)}
+#combat .cb-empty{grid-column:1/-1;font-size:18px;text-align:center;align-self:center}
 </style>
 </head>
 <body>
@@ -438,9 +463,9 @@ body.role-crea #modeSeg,body.role-crea #viewSeg,body.role-crea #btnHour,body.rol
   <button class="btn wide" id="btnHunt" title="Horloge au jour 1, 6 h ; chaque chasseur repart avec l'énergie de départ">Nouvelle traque</button>
   <h3>Règles</h3>
   <details class="rules"><summary>Énergie et terrain</summary>
-    <p class="note" style="margin:6px 0 0">Enregistrées avec la carte. Le jour, on ne paie que ce qu'on fait ; la nuit, chaque heure éveillée coûte en plus. Le terrain se paie une fois par heure (le plus dur traversé). x = infranchissable.</p>
+    <p class="note" style="margin:6px 0 0">Fixées dans index.html (constante RULES0) : une carte ne les change pas. Le jour, on ne paie que ce qu'on fait ; la nuit, chaque heure éveillée coûte en plus. Le terrain se paie une fois par heure (le plus dur traversé). x = infranchissable.</p>
     <div id="rules"></div>
-    <button class="btn sm" id="btnRulesDef">Valeurs par défaut</button>
+    <button class="btn sm" id="btnRulesDef" style="display:none">Valeurs par défaut</button>
   </details>
 </div>
 <div class="crea-only" id="creaRight"></div>
@@ -1779,7 +1804,7 @@ const LS='carteHexChasse.v4';
 let saveT=0;
 function save(){if(NET.on&&!NET.host){netQueuePatch();return;}   // appareil invité : la carte vit chez le MJ
   if(NET.host)netBroadcast();clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(LS,JSON.stringify(toJSON()));}catch(e){}},400);}
-const HFRESH=()=>({malus:0,e:RULES0.depart,max:RULES0.capBase,act:'attendre',forced:0,sleepGood:0,via:-1,plan:null,moved:null});
+const HFRESH=()=>({cbt:false,malus:0,e:RULES0.depart,max:RULES0.capBase,act:'attendre',forced:0,sleepGood:0,via:-1,plan:null,moved:null,undo:null});
 function defaultTokens(){return [
   {id:'h1',kind:'hunter',name:'Chasseur 1',color:COLORS[0],weapon:0,c:-1,r:-1,...HFRESH()},
   {id:'h2',kind:'hunter',name:'Chasseur 2',color:COLORS[4],weapon:3,c:-1,r:-1,...HFRESH()},
@@ -1791,7 +1816,8 @@ function toJSON(){
   return {format:'carte-hex-chasse',version:5,deco:M.deco|0,lair:M.lair,name:M.name,cols:M.cols,rows:M.rows,hexes,tokens:M.tokens.map(t=>{const o={...t};delete o.fouilleKo;delete o.recolteKo;return o;}),rules:M.rules,game:M.game};
 }
 /* fusion prudente des règles lues dans un fichier avec les valeurs par défaut */
-function readRules(d){const r=cloneR(RULES0);if(!d||typeof d!=='object'||(d.rv!==RULES0.rv&&d.rv!==2))return r;   // anciennes règles : on repart des nouvelles valeurs
+function readRules(d){const r=cloneR(RULES0);return r;   // règles fixées dans index.html (RULES0) : celles d'un fichier de carte ou du réseau sont ignorées
+if(!d||typeof d!=='object'||(d.rv!==RULES0.rv&&d.rv!==2))return r;   // anciennes règles : on repart des nouvelles valeurs
   const num=(v,nul)=>v===null&&nul?null:Number.isFinite(v)?Math.round(v):undefined;
   for(const k of ['creaVis','perm','nuit','route','recolte','fouille','construire','regenBon','regenSauv','capBase','capBon','heuresBon','depart']){const v=num(d[k]);if(v!==undefined)r[k]=v;}
   if(Array.isArray(d.allure)&&d.allure.length===3)d.allure.forEach((v,k)=>{v=num(v);if(v!==undefined)r.allure[k]=v;});
@@ -2221,8 +2247,10 @@ function computeVBA(){VBA=null;if(mode!=='explore'||!M.mk)return;const n=M.mk.le
   for(let i=0;i<n;i++){const b=view==='joueur'?M.mk[i]&M.mkSeen[i]:M.mk[i];a[i]=b;if(b)any=true;}if(any)VBA=a;}
 function drawMarks(s,layer){if(!VBA)return;for(let i=0;i<VBA.length;i++){if(!VBA[i])continue;const r=markCanvas(s,i,VBA[i],layer);if(r)lctx.drawImage(r.c,r.x,r.y);}}
 /* effets animés : incendie des ruines (flammes, fumée épaisse, lueur), mouches sur les cadavres */
+const FEU_H=3;   // un village dévasté brûle 3 heures de jeu, puis il ne reste que la fumée
+const burning=(s,i)=>{const T=s.M.mkT;return !(T&&Number.isInteger(T[i]))||absH()-T[i]<FEU_H;};
 function drawMarkFx(s,t,A,nf){if(!VBA)return;
-  for(const e of s.spr){const b=VBA[e.i];if(!(b&MB.devaste)||!/^(hs|tower|twsn)/.test(e.k))continue;const w=e.s.width;
+  for(const e of s.spr){const b=VBA[e.i];if(!(b&MB.devaste)||!/^(hs|tower|twsn)/.test(e.k)||!burning(s,e.i))continue;const w=e.s.width;
     lctx.fillStyle=`rgba(255,120,40,${(.18+.3*nf).toFixed(3)})`;lctx.fillRect(e.x-2,e.y-4,w+4,e.s.height+5);
     for(let q=0;q<w;q++){if(hash(e.x+q,e.y,971)<.3)continue;const hh=A?1+Math.floor((Math.sin(t*13+q*1.9+hash(q,e.y,972)*6)*.5+.5)*4.5):2;
       for(let k=0;k<hh;k++){lctx.fillStyle=k===hh-1?'#fff0a0':k===hh-2?'#ffc040':k>0?'#ff7a20':'#e03810';lctx.fillRect(e.x+q,e.y+1-k,1,1);}}}
@@ -2285,7 +2313,7 @@ function renderCreaPanel(){const box=$('#creaTools');if(!box||mode!=='explore')r
 }
 function setMark(i,k,on){ensureMk(M);const b=MB[k],def=MK.find(m=>m.k===k);if(!b)return false;
   if(on&&def.need&&!(M.ov[i]&B[def.need]))return false;
-  if(on){if(!(M.mk[i]&b)&&(b&(MB.sang|MB.cadavres)))M.mkT[i]=absH();M.mk[i]|=b;}else{M.mk[i]&=~b;M.mkSeen[i]&=~b;}return true;}
+  if(on){if(!(M.mk[i]&b)&&(b&(MB.sang|MB.cadavres|MB.devaste)))M.mkT[i]=absH();M.mk[i]|=b;}else{M.mk[i]&=~b;M.mkSeen[i]&=~b;}return true;}
 const absH=()=>M.game.day*24+M.game.hour;
 function afterMarks(){discover();needPV=true;save();req();status();renderHexPop();}
 function markAt(i,erase){ensureMk(M);
@@ -2317,13 +2345,15 @@ const ACTS={
   construire:{nom:'Construire',court:'Bâtir',st:'Construit',extra:'construire'},
   dormir:{nom:'Dormir',court:'Dormir',st:'Dort'},
   deplacer:{nom:'Se déplacer',court:'Bouger',st:'Se déplace'},
-  epuise:{nom:'Épuisé',court:'Épuisé',st:'Épuisé'}};
+  epuise:{nom:'Épuisé',court:'Épuisé',st:'Épuisé'},
+  combat:{nom:'Combat',court:'Combat',st:'Combat'}};
 const HUNT=()=>M.tokens.filter(t=>t.kind==='hunter');
 const hIdx=t=>t.r*M.cols+t.c;
 function hState(t){const f=HFRESH();for(const k in f)if(t[k]===undefined)t[k]=f[k];if(!ACTS[t.act])t.act='attendre';
   if(!t.moved)t.plan=null;return t;}
-const goodSleepAt=i=>!!(M.ov[i]&(B.depart|B.village|B.hameau|B.ville));
-const sleepPlace=i=>M.ov[i]&B.depart?'campement':M.ov[i]&(B.village|B.hameau|B.ville)?'auberge':'campement sauvage';
+const ruined=i=>!!(M.mk&&M.mk[i]&MB.devaste);   // une habitation dévastée n'offre plus d'auberge
+const goodSleepAt=i=>!!(M.ov[i]&(B.depart|B.village|B.hameau|B.ville))&&!ruined(i);
+const sleepPlace=i=>M.ov[i]&B.depart?'campement':M.ov[i]&(B.village|B.hameau|B.ville)&&!ruined(i)?'auberge':'campement sauvage';
 const INF=Infinity;
 function enterCost(i){const R=M.rules;let c=R.ter[TERR[M.ter[i]].k];if(c==null)return INF;
   for(const k in R.ov)if(M.ov[i]&B[k]){const v=R.ov[k];if(v==null)return INF;c=Math.max(c,v);}return c;}
@@ -2345,7 +2375,8 @@ function evalPath(t,path){
   for(let k=0;k<=n;k++){const X=path[k];
     const e=k===0?startVia(t):sideBetween(M,X,path[k-1]),x=k<n?sideBetween(M,X,path[k+1]):-1;
     if(k<n&&!(roadSide(X,x)&&roadSide(path[k+1],(x+3)%6)))res.road=false;
-    if(k>0){const c=enterCost(X);if(c===INF){res.err='Infranchissable : '+TERR[M.ter[X]].nom.toLowerCase();return res;}
+    const onRd=k>0&&roadSide(X,e)&&roadSide(path[k-1],(e+3)%6);   // case atteinte par la route : le terrain ne compte pas
+    if(k>0&&!onRd){const c=enterCost(X);if(c===INF){res.err='Infranchissable : '+TERR[M.ter[X]].nom.toLowerCase();return res;}
       if(c>res.terr){res.terr=c;res.tname=TERR[M.ter[X]].nom.toLowerCase()+(M.ov[X]&(B.jungle|B.mangrove|B.neige)?', '+OV.filter((o,q)=>M.ov[X]>>q&1&&R.ov[o.k]).map(o=>o.nom.toLowerCase()).join(', '):'');res.tnote=`terrain le plus dur (${TERR[M.ter[X]].nom.toLowerCase()}${M.ov[X]&(B.jungle|B.mangrove|B.neige)?', '+OV.filter((o,q)=>M.ov[X]>>q&1&&R.ov[o.k]).map(o=>o.nom.toLowerCase()).join(', '):''}) +${c}`;}}
     if(k<n){const pont=roadSide(X,x)&&roadSide(path[k+1],(x+3)%6);   // bords franchis entre X et la case suivante
       if((M.lin[2][X]>>x&1)&&!pont){const v=R.faille;
@@ -2405,6 +2436,7 @@ const sleepWhere=i=>({campement:'au campement',auberge:'à l\'auberge','campemen
 /* ce que l'heure en cours va coûter ou rapporter */
 function hourPreview(t){const R=M.rules;
   if(t.forced>0)return {d:0,txt:`Épuisé, dort encore ${t.forced} h`};
+  if(t.act==='combat')return {d:-(R.perm+nightCost()),txt:'Combat'+(nightCost()?' (nuit)':'')};   // un combat compte pour 1 heure
   if(t.act==='dormir'){const s=sleepGain(t);return {d:s.gain,txt:`Dort ${sleepWhere(hIdx(t))}`+(s.gain?'':' (au maximum)')};}
   const p=planInfo(t),ex=ACTS[t.act].extra?R[ACTS[t.act].extra]:0;
   if(p&&ex&&p.n===1)return {d:-ex,txt:`Marche puis ${ACTS[t.act].court.toLowerCase()}`,p};   // marcher d'une case laisse le temps d'agir : le coût de l'action s'ajoute
@@ -2418,13 +2450,14 @@ function endHour(){
   for(const t of HUNT()){if(t.c<0)continue;hState(t);const e0=t.e,pv=hourPreview(t);let what=pv.txt.toLowerCase();
     if(t.forced>0){t.forced--;if(!t.forced){t.act='dormir';t.sleepGood=0;}}
     else if(t.act==='dormir'){const s=sleepGain(t);t.e+=s.gain;t.sleepGood=s.sg;t.max=s.cap;}
-    else{
+    else{const cb=t.act==='combat';
       t.e+=pv.d;t.sleepGood=0;
-      if(t.e<=0){t.e=0;t.forced=1;t.act='epuise';what+=', puis s\'écroule de fatigue';}}
+      if(t.e<=0){t.e=0;t.forced=cb?2:1;t.act='epuise';what+=', puis s\'écroule de fatigue';}}   // épuisé en combat : 2 h de sommeil sans récupération
+    t.cbt=false;
     if(t.act==='fouille'&&!t.fouilleKo){const i=hIdx(t),hid=M.mk[i]&~M.mkSeen[i];if(hid){M.mkSeen[i]|=M.mk[i];what+=` — trouve : ${mkNames(hid)}`;}else what+=' — rien trouvé';}
     if(t.act==='recolte'){const q=M.rz&&M.rz[hIdx(t)];if(t.recolteKo)what+=' — rien trouvé';else if(q&&q.s>0){q.s--;what+=` — 1 ${RES[q.r].nom.toLowerCase()} (reste ${q.s} dans la zone)`;}else what+=' — zone vide';}
     t.fouilleKo=false;t.recolteKo=false;STEPS.delete(t.id);
-    const paid=t.moved?t.moved.paid:0;t.plan=null;t.moved=null;if(t.act==='deplacer'||ACTS[t.act].extra)t.act='attendre';
+    const paid=t.moved?t.moved.paid:0;t.plan=null;t.moved=null;if(t.act==='deplacer'||t.act==='combat'||ACTS[t.act].extra)t.act='attendre';
     lines.push(`${t.name} : ${what}, ${sgn(t.e-e0-paid)} E → ${t.e}`);}
   const g=M.game;g.hour++;if(g.hour>=24){g.hour=0;g.day++;}
   needPV=true;updateClock();refreshVis();renderTeam();save();status();
@@ -2446,6 +2479,7 @@ const ICO={
   dormir:['..mmm..','.mm....','mm.....','mm.....','mm...m.','.mm.mm.','..mmm..'],
   deplacer:['.....ff','.....ff','.ff..ff','.ff....','.ff....','fff....','.......'],
   epuise:['zzzz...','..z....','.z.....','zzzz...','....zzz','.....z.','....zzz'],
+  combat:['k.....k','.k...k.','..k.k..','...k...','..k.k..','bk...kb','b.....b'],
   soleil:['....y....','.y.....y.','...yyy...','..yYYYy..','y.yYYYy.y','..yYYYy..','...yyy...','.y.....y.','....y....'],
   lune:['...mmm...','..mm.....','.mm......','.mm......','.mm......','.mm....m.','..mm..mm.','...mmmm..','.........'],
   aube:['.........','.........','.y..y..y.','...yyy...','..yYYYy..','.yYYYYYy.','ddddddddd','.........','.........']};
@@ -2509,8 +2543,8 @@ function renderTeam(){
     if(t.c<0){h+=`<div class="hc rc resv${t.id===editId?' sel':''}" data-id="${t.id}"><div class="hc-top rc-top"><div class="ring"><canvas class="rc-ring" data-ring="${t.id}" data-drag="${t.id}" width="152" height="152" title="Glisser sur la carte"></canvas></div>
       <div class="rc-info"><div class="hc-name" style="color:${col}">${esc(t.name)}</div><div class="hc-res">En réserve : glisse son icône sur la carte.</div></div></div>`+
       (netMJ()?`<div class="hc-mj hide-pview"><button class="btn sm" data-a="edit">${editId===t.id?'Fermer':'Modifier'}</button></div>`+(editId===t.id?editBox(t):''):'')+`</div>`;continue;}
-    const sel=t.id===selId,pv=hourPreview(t),locked=t.forced>0,walk1=!!(pv.p&&pv.p.n===1),ik=locked?'epuise':pv.p&&!ACTS[t.act].extra?'deplacer':t.act,rt=t.e/Math.max(1,t.max);
-    h+=`<div class="hc rc${sel?' sel':''}${locked?' ko':''}${rt<=.25?' low':''}" data-id="${t.id}">
+    const sel=t.id===selId,pv=hourPreview(t),inCb=t.cbt||t.act==='combat',locked=t.forced>0||inCb,walk1=!!(pv.p&&pv.p.n===1),ik=inCb?'combat':t.forced>0?'epuise':pv.p&&!ACTS[t.act].extra?'deplacer':t.act,rt=t.e/Math.max(1,t.max);
+    h+=`<div class="hc rc${sel?' sel':''}${t.forced>0?' ko':''}${rt<=.25?' low':''}" data-id="${t.id}">
       <div class="hc-top rc-top"><div class="ring"><canvas class="rc-ring" data-ring="${t.id}" data-drag="${t.id}" width="152" height="152" title="Glisser sur la carte"></canvas></div>
         <div class="rc-info"><div class="hc-name" style="color:${col}">${esc(t.name)}</div><div class="rc-e" title="Énergie / maximum"><b style="color:${t.e>t.max?'#e8c860':eTone(t)}">${t.e}</b><small>/ ${t.max}</small></div></div>
         <canvas class="rc-act" data-ico="${ik}" width="7" height="7" title="${esc(pv.txt)}"></canvas></div>`;
@@ -2522,31 +2556,71 @@ function renderTeam(){
       const hc=pv.p?0:R.perm+nightCost();
       h+=`<div class="hc-acts">${tile('attendre',sgn(-hc))}${tile('recolte','−'+(hc+R.recolte))}${tile('fouille','−'+(hc+R.fouille))}${tile('construire','−'+(hc+R.construire))}${tile('dormir','+'+(goodSleepAt(hIdx(t))?R.regenBon:R.regenSauv))}</div>`;
       {const i=hIdx(t),hid=M.mk[i]&~M.mkSeen[i];if(hid)h+=`<div class="hc-mj hide-pview">Traces cachées sur sa case : ${mkNames(hid)}. <button class="btn sm" data-a="reveal">Révéler aux joueurs</button></div>`;}
-      if((STEPS.get(t.id)||[]).length)h+=`<div class="hc-mj hide-pview"><button class="btn sm" data-a="undostep" title="Ctrl+Z">Annuler le dernier pas (MJ)</button></div>`;
+      if(netMJ()&&Array.isArray(t.undo)&&t.undo.length)h+=`<div class="hc-mj hide-pview">Déplacement <button class="btn sm" data-a="undostep" title="Ctrl+Z">Annuler le dernier pas</button>${t.undo.length>1?`<button class="btn sm" data-a="undomove">Tout annuler (${t.undo.length} pas)</button>`:''}</div>`;
       if(t.act==='recolte')h+=`<div class="hc-mj hide-pview"><button class="btn sm${t.recolteKo?' on':''}" data-a="rko">${t.recolteKo?'Récolte ratée':'Récolte réussie'}</button></div>`;
       if(t.act==='fouille')h+=`<div class="hc-mj hide-pview"><button class="btn sm${t.fouilleKo?' on':''}" data-a="fko">${t.fouilleKo?'Fouille ratée':'Fouille réussie'}</button></div>`;
-      h+=`<div class="hc-mj hide-pview">MJ <button class="btn sm" data-a="dE:-1">−1 E</button><button class="btn sm" data-a="dE:1">+1 E</button>${locked||t.act==='dormir'?'<button class="btn sm" data-a="wake">Réveiller</button>':''}<button class="btn sm" data-a="edit">${editId===t.id?'Fermer':'Modifier'}</button></div>`;
+      h+=`<div class="hc-mj hide-pview">MJ <button class="btn sm" data-a="dE:-1">−1 E</button><button class="btn sm" data-a="dE:1">+1 E</button>${t.forced>0||t.act==='dormir'?'<button class="btn sm" data-a="wake">Réveiller</button>':''}<button class="btn sm" data-a="edit">${editId===t.id?'Fermer':'Modifier'}</button></div>`;
       if(editId===t.id)h+=editBox(t);
     }
     h+='</div>';}
   if(netMJ())h+=`<button class="btn addh hide-pview" data-a="addHunter">+ Ajouter un chasseur</button>`;
+  h=`<button class="btn cbt-open" data-a="openCombat" title="Gestion de l'énergie en combat">⚔ Combat</button>`+h;
   box.innerHTML=h;
   box.querySelectorAll('canvas[data-big]').forEach(c=>{const t=M.tokens.find(x=>x.id===c.closest('.hc').dataset.id);c.getContext('2d').drawImage(bigIco(t.color,+c.dataset.big),0,0);});
   box.querySelectorAll('canvas[data-ico]').forEach(c=>c.getContext('2d').drawImage(icoC(c.dataset.ico),0,0));
   box.querySelectorAll('canvas[data-tok]').forEach(c=>drawTokIco(c,M.tokens.find(x=>x.id===c.dataset.tok)));
   box.querySelectorAll('canvas[data-ring]').forEach(c=>drawRing(c,M.tokens.find(x=>x.id===c.dataset.ring)));
-  renderCrea();
+  renderCrea();renderCombat();
 }
 function drawTokIco(c,t){const s=tokSprite(t),x=c.getContext('2d');x.clearRect(0,0,33,33);x.drawImage(s,(33-s.width)>>1,(33-s.height)>>1);}
+
+/* ===================== Mode combat : gestion simple de l'énergie, sans la carte =====================
+   On choisit qui combat (puce par chasseur), puis gros boutons − / + pour l'énergie (3e action, esquive, compétences).
+   Fin du combat : chaque combattant passe l'heure en « Combat » (compte pour 1 h, nuit comprise) ;
+   s'il finit à 0, il s'écroule à la fin de l'heure et dort 2 h sans rien récupérer. */
+let CBT_OPEN=false;
+function openCombat(){if(mode!=='explore')return;CBT_OPEN=true;renderCombat();}
+addEventListener('resize',()=>{if(CBT_OPEN)renderCombat();});
+function closeCombat(){CBT_OPEN=false;renderCombat();}
+function endCombat(){const F=HUNT().filter(t=>t.cbt&&t.c>=0);if(!F.length){closeCombat();return;}
+  for(const t of F){if(!netCanMove(t))continue;t.cbt=false;t.act='combat';t.plan=null;}
+  CBT_OPEN=false;renderTeam();save();req();toast('Combat terminé : il compte pour l\'heure en cours. Passe à l\'heure suivante quand tout le monde a joué.');}
+function renderCombat(){const ov=$('#combat');if(!ov)return;
+  if(!CBT_OPEN||mode!=='explore'||!M){ov.classList.remove('on');ov.innerHTML='';return;}
+  const all=HUNT().filter(t=>t.c>=0),F=all.filter(t=>t.cbt),nc=nightCost();
+  const n=Math.max(1,F.length),land=innerWidth>=innerHeight;   // 1 seul : plein écran ; 2 : côte à côte (empilés en portrait) ; 3-4 : carré 2×2 ; au-delà : 3 colonnes (2 en portrait)
+  const cols=n===1?1:n===2?(land?2:1):n<=4?2:(land?3:2),rows=Math.ceil(n/cols);
+  let h=`<div class="cb-head"><b>⚔ Combat</b><span class="note">${String(M.game.hour).padStart(2,'0')}:00${nc?' · nuit −'+nc+' E à la fin de l\'heure':''}</span><span class="cb-sp"></span>
+    <button class="btn cb-end" data-c="end"${F.length?'':' disabled'}>Fin du combat (1 h)</button><button class="btn" data-c="close">Fermer</button></div>
+    <div class="cb-pick">${all.map(t=>`<button class="btn cb-chip${t.cbt?' on':''}" data-c="cbt:${t.id}"${t.act==='combat'||t.forced>0?' disabled':''} style="--hc:${adj(t.color,1.25)}">${esc(t.name)}</button>`).join('')}</div>
+    <div class="cb-grid" style="--cols:${cols};--rows:${rows}">`;
+  if(!F.length)h+=`<p class="note cb-empty">Touche en haut le nom des chasseurs qui entrent en combat.</p>`;
+  for(const t of F){const ko=t.e<=0,col=t.e>t.max?'#e8c860':eTone(t);
+    h+=`<div class="cb-card${ko?' ko':''}">
+      <div class="cb-top"><canvas class="cb-ring" data-cring="${t.id}" width="152" height="152"></canvas>
+        <div class="cb-id"><div class="cb-name" style="color:${adj(t.color,1.25)}">${esc(t.name)}</div>
+          <div class="cb-v"><b style="color:${col}">${t.e}</b><small>/ ${t.max}</small></div>${ko?'<div class="cb-st">Épuisé : plus de compétences ni d\'esquive. Il peut fuir, puis s\'écroule.</div>':''}</div></div>
+      <div class="cb-pm"><button class="btn cb-b minus" data-c="dE:-1:${t.id}" title="Retirer 1 énergie">−1</button><button class="btn cb-b plus" data-c="dE:1:${t.id}" title="Rendre 1 énergie">+1</button></div>
+      <div class="cb-q"><button class="btn" data-c="dE:-1:${t.id}"${ko?' disabled':''}>Esquive −1</button><button class="btn" data-c="dE:-1:${t.id}"${ko?' disabled':''}>3e action −1</button></div>
+      </div>`;}
+  h+=`</div>`;
+  ov.innerHTML=h;ov.classList.add('on');
+  ov.querySelectorAll('canvas[data-cring]').forEach(c=>drawRing(c,M.tokens.find(x=>x.id===c.dataset.cring)));}
+function combatClick(e){const b=e.target.closest('[data-c]');if(!b||b.disabled)return;const c=b.dataset.c;
+  if(c==='close')return closeCombat();if(c==='end')return endCombat();
+  if(c.startsWith('cbt:')){const t=M.tokens.find(x=>x.id===c.slice(4));if(t)teamAction(t,'cbt');return;}
+  if(c.startsWith('dE:')){const [,d,id]=c.split(':'),t=M.tokens.find(x=>x.id===id);if(t)teamAction(t,'dE:'+d);}}
 function renderCrea(){const box=$('#crea'),t=M.tokens.find(x=>x.kind==='monster');if(!box||!t)return;
   box.innerHTML=`<div class="crea"><canvas data-tok="${t.id}" width="33" height="33" title="Glisser sur la carte"></canvas><div style="flex:1"><b>${esc(t.name)}</b><div class="note">${t.c<0?'En réserve':'Sur la carte'}</div></div>${t.c<0?'':'<button class="btn sm" data-a="remove">Retirer</button>'}</div>`;
   drawTokIco(box.querySelector('canvas'),t);}
 function teamAction(t,a){if(a!=='costs'&&!netCanMove(t)){toast('Seul le joueur de '+t.name+' (ou le MJ) peut agir sur ce chasseur.',true);return;}
-  if(a.startsWith('act:')){const k=a.slice(4);if(t.forced>0)return;
+  if(a==='cbt'){if(t.c<0||t.act==='combat')return;t.cbt=!t.cbt;}
+  else if(a.startsWith('act:')){const k=a.slice(4);if(t.forced>0||t.cbt||t.act==='combat')return;
     if(t.moved){if(t.moved.n!==1||!(ACTS[k].extra||k==='attendre'))return;t.act=k==='attendre'?'deplacer':(t.act===k?'deplacer':k);}   // marche d'une case puis action
     else{if(k==='dormir'&&t.act!=='dormir')t.sleepGood=0;t.act=k;}}
   else if(a==='reveal'){const i=hIdx(t);M.mkSeen[i]|=M.mk[i];needPV=true;}
-  else if(a==='undostep'){undoStep(t);return;}
+  else if(a==='undostep'){if(netMJ())undoStep(t);return;}
+  else if(a==='undomove'){if(netMJ())undoMove(t);return;}
   else if(a==='fko')t.fouilleKo=!t.fouilleKo;
   else if(a==='rko')t.recolteKo=!t.recolteKo;
   else if(a.startsWith('dE:'))t.e=Math.max(0,t.e+(+a.slice(3)));
@@ -2574,7 +2648,7 @@ function hookPanels(){
   ct.addEventListener('change',e=>{if(e.target.id==='ctrail')ctrail=e.target.value;});
   const team=$('#team');
   team.addEventListener('pointerdown',panelDragStart);$('#crea').addEventListener('pointerdown',panelDragStart);
-  team.addEventListener('click',e=>{if(e.target.closest('[data-a=addHunter]')){if(netMJ())addHunter();return;}const card=e.target.closest('.hc');if(!card)return;const t=M.tokens.find(x=>x.id===card.dataset.id);
+  team.addEventListener('click',e=>{if(e.target.closest('[data-a=openCombat]')){openCombat();return;}if(e.target.closest('[data-a=addHunter]')){if(netMJ())addHunter();return;}const card=e.target.closest('.hc');if(!card)return;const t=M.tokens.find(x=>x.id===card.dataset.id);
     const b=e.target.closest('[data-a]');if(b){if(!b.disabled)teamAction(t,b.dataset.a);return;}
     if(e.target.closest('input,select,canvas'))return;
     if(t.c<0||e.target.closest('.hc-edit'))return;if(selId!==t.id)select(t.id);else if(e.target.closest('.hc-top'))select(null);});
@@ -2588,10 +2662,12 @@ function hookPanels(){
 }
 /* dépôt d'un pion sur la carte en mode jeu ; renvoie true si la position a changé (la vision est alors recalculée) */
 /* le MJ peut annuler le dernier pas d'un chasseur (erreur de manipulation) : position, énergie et découvertes reviennent en arrière */
-const STEPS=new Map();
-function undoStep(t){const st=STEPS.get(t.id);if(!st||!st.length)return false;const u=st.pop();
-  t.c=u.c;t.r=u.r;t.via=u.via;t.e=u.e;t.moved=u.moved;t.plan=u.moved?u.moved.path:null;t.act=u.act;t.sleepGood=u.sleepGood;M.seen=u.seen;M.mkSeen=u.mkSeen;
-  refreshVis();renderTeam();save();req();return true;}
+/* pas de l'heure en cours, gardés dans le pion (t.undo) pour être synchronisés : le MJ peut annuler un déplacement fait sur la tablette */
+const STEPS={get:id=>{const t=M.tokens.find(x=>x.id===id);return t&&Array.isArray(t.undo)?t.undo:null;},delete:id=>{const t=M.tokens.find(x=>x.id===id);if(t)t.undo=null;},clear:()=>{for(const t of M.tokens)t.undo=null;}};
+function undoStep(t,all){const st=Array.isArray(t.undo)?t.undo:null;if(!st||!st.length)return false;let u;do{u=st.pop();for(const [i,v] of u.sd||[])M.seen[i]=v;for(const [i,v] of u.md||[])M.mkSeen[i]=v;}while(all&&st.length);if(!st.length)t.undo=null;   // le brouillard découvert par ces pas se referme
+  t.c=u.c;t.r=u.r;t.via=u.via;t.e=u.e;t.moved=u.moved;t.plan=u.moved?u.moved.path:null;t.act=u.act;t.sleepGood=u.sleepGood;
+  refreshVis();renderTeam();save();req();toast(`${t.name} revient sur sa case précédente (${u.e} E).`);return true;}
+function undoMove(t){return undoStep(t,true);}   // tout le déplacement de l'heure
 function dropToken(t,i,free){
   if(t.kind==='monster'){if(M.ov[i]&B.depart){toast('La créature ne peut pas entrer dans le campement : le Ver profond la repousse.',true);return false;}
     [t.c,t.r]=idxCR(i);return true;}
@@ -2599,21 +2675,23 @@ function dropToken(t,i,free){
   if(free||t.c<0){[t.c,t.r]=idxCR(i);t.via=-1;if(!t.moved){t.plan=null;if(t.act==='deplacer')t.act='attendre';}return true;}
   if(i===hIdx(t))return false;
   if(t.forced>0){toast(`${t.name} est épuisé et dort : Maj + glisser pour que ses compagnons le portent.`,true);return false;}
+  if(t.cbt||t.act==='combat'){toast(`${t.name} est en combat cette heure : il ne se déplace plus.`,true);return false;}
   const r=reach(t,i);if(r.err){toast(r.err,true);return false;}
   if(t.moved&&ACTS[t.act].extra)toast(`${t.name} repart : ${ACTS[t.act].court.toLowerCase()} annulé (l'action n'est possible qu'après une marche d'une case).`);
-  if(!STEPS.has(t.id))STEPS.set(t.id,[]);   // pour l'annulation par le MJ
-  STEPS.get(t.id).push({c:t.c,r:t.r,via:t.via,e:t.e,moved:t.moved?JSON.parse(JSON.stringify(t.moved)):null,act:t.act,sleepGood:t.sleepGood,seen:M.seen.slice(),mkSeen:M.mkSeen.slice()});
+  const U={c:t.c,r:t.r,via:t.via,e:t.e,moved:t.moved?JSON.parse(JSON.stringify(t.moved)):null,act:t.act,sleepGood:t.sleepGood},S0=M.seen.slice(),K0=M.mkSeen.slice();   // pour l'annulation par le MJ
   const m0=t.moved,seg=r.path.slice(m0?m0.path.length:1),paid=Math.min(t.e,Math.max(0,r.cost-(m0?m0.cost:0)));
   t.moved={n:r.n,cost:r.cost,paid:(m0?m0.paid:0)+paid,al:r.al,notes:r.notes,path:r.path,via0:m0?m0.via0:t.via,act0:m0?m0.act0:(t.act==='deplacer'?'attendre':t.act)};
   t.via=sideBetween(M,i,r.path[r.path.length-2]);t.e-=paid;t.plan=r.path;t.act='deplacer';t.sleepGood=0;
   revealFrom(t,seg);[t.c,t.r]=idxCR(i);   // chaque case traversée découvre le terrain et les traces
+  U.sd=[];U.md=[];for(let k=0;k<S0.length;k++){if((M.seen[k]|0)!==(S0[k]|0))U.sd.push([k,S0[k]|0]);if((M.mkSeen[k]|0)!==(K0[k]|0))U.md.push([k,K0[k]|0]);}
+  if(!Array.isArray(t.undo))t.undo=[];t.undo.push(U);if(t.undo.length>12)t.undo.shift();
   return true;
 }
 function buildRules(){
   const box=$('#rules'),R=M.rules;box.innerHTML='';const g=document.createElement('div');g.className='rg';box.appendChild(g);
   const title=s=>{const d=document.createElement('div');d.className='t';d.textContent=s;g.appendChild(d);};
   const row=(lab,get,set,nul)=>{const l=document.createElement('span');l.textContent=lab;g.appendChild(l);
-    const inp=document.createElement('input');inp.type='text';const v=get();inp.value=v==null?'x':v;
+    const inp=document.createElement('input');inp.type='text';inp.readOnly=true;inp.title='Règle fixée dans index.html (RULES0)';const v=get();inp.value=v==null?'x':v;
     inp.onchange=()=>{const s=inp.value.trim().toLowerCase();let v;
       if(nul&&(s==='x'||s===''))v=null;else{v=parseInt(s,10);if(!Number.isFinite(v)){inp.value=get()==null?'x':get();return;}}
       set(v);inp.value=v==null?'x':v;save();renderHUD();refreshTokCards();req();};g.appendChild(inp);};
@@ -2996,7 +3074,7 @@ function refreshAll(){VIS=null;needPV=true;MCkey='';HUNT().forEach(hState);if(mo
 function netMerge(p,role){if(!p)return;const mj=role==='mj',crea=role==='crea',n=M.ter.length,ok=i=>{i=+i;return Number.isInteger(i)&&i>=0&&i<n;};
   if(mj&&Array.isArray(p.tokList)){M.tokens=dcopy(p.tokList);HUNT().forEach(hState);}
   if(p.tok)for(const id in p.tok){const t=M.tokens.find(x=>x.id===id);if(!t||!(mj||(crea?t.kind==='monster':role==='team'?t.kind==='hunter':t.id===role)))continue;Object.assign(t,p.tok[id]);}
-  if(p.seen)for(const i in p.seen)if(ok(i))M.seen[i]=Math.max(M.seen[i]|0,p.seen[i]|0);
+  if(p.seen)for(const i in p.seen)if(ok(i))M.seen[i]=mj?p.seen[i]|0:Math.max(M.seen[i]|0,p.seen[i]|0);
   if((mj||crea)&&p.mk)for(const i in p.mk)if(ok(i))M.mk[i]=p.mk[i]|0;
   if((mj||crea)&&p.mkDir)for(const i in p.mkDir)if(ok(i))M.mkDir[i]=p.mkDir[i];
   if((mj||crea)&&p.mkT)for(const i in p.mkT)if(ok(i))M.mkT[i]=Number.isInteger(p.mkT[i])?p.mkT[i]:null;
@@ -3165,5 +3243,7 @@ document.querySelectorAll('#dmg canvas').forEach((c,k)=>{const x=c.getContext('2
 new ResizeObserver(()=>{const first=cv.width<=1,whole=!first&&mapWhole();resize();if(first||whole)fit();}).observe($('#view'));   // fenêtre redimensionnée : une carte vue en entier le reste
 resize();fit();
 </script>
+<div id="combat"></div>
+<script>document.getElementById("combat").addEventListener("click",e=>combatClick(e));</script>
 </body>
 </html>
